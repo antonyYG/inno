@@ -36,6 +36,12 @@ return [
     ],
     'discord' => [
         'token' => env('DISCORD_TOKEN'),
-    ]
+    ],
+
+    'apiperu' => [
+        'base_url' => env('API_PERU_BASE_URL', 'https://api.apiperu.dev'),
+        'token' => env('API_PERU_TOKEN'),
+        'timeout' => (int) env('API_PERU_TIMEOUT', 5),
+    ],
 
 ];

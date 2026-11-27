@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 // Users
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/users/data', [UserController::class, 'data'])->name('users.data');
+Route::get('/dni/{dni}/consultar', [UserController::class, 'consultarDni'])
+    ->middleware('can:create.users')
+    ->name('users.dni.consultar');
 Route::resource('/users', UserController::class);
 
 // Areas

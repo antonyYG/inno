@@ -10,7 +10,47 @@
 
     <div class="w-full rounded-xl border border-slate-200 bg-white shadow-sm">
 
-        <form method="POST" action="{{ route('admin.users.update', $user) }}" x-data="{ open: @js($rolActual) }">
+        <form
+            method="POST"
+            action="{{ route('admin.users.update', $user) }}"
+            x-data="{
+                open: @js($rolActual),
+                dni: @js(old('dni', $user->dni)),
+                consultandoDni: false,
+                mensajeDni: '',
+                datosDniEncontrados: false,
+                async consultarDni() {
+                    if (!/^\d{8}$/.test(this.dni)) {
+                        this.mensajeDni = 'Ingresa un DNI válido de 8 dígitos.';
+                        this.datosDniEncontrados = false;
+                        return;
+                    }
+
+                    this.consultandoDni = true;
+                    this.mensajeDni = 'Consultando DNI...';
+                    this.datosDniEncontrados = false;
+
+                    try {
+                        const url = @js(route('admin.users.dni.consultar', ['dni' => '__DNI__'])).replace('__DNI__', this.dni);
+                        const respuesta = await fetch(url, { headers: { Accept: 'application/json' } });
+                        const resultado = await respuesta.json();
+
+                        if (!respuesta.ok || !resultado.success) {
+                            throw new Error(resultado.message || 'No se pudo consultar el DNI.');
+                        }
+
+                        this.$refs.nombre.value = resultado.data.nombres;
+                        this.$refs.apellidos.value = resultado.data.apellidos;
+                        this.datosDniEncontrados = true;
+                        this.mensajeDni = 'Datos encontrados. Verifícalos antes de guardar.';
+                    } catch (error) {
+                        this.mensajeDni = error.message || 'No se pudo consultar el DNI.';
+                    } finally {
+                        this.consultandoDni = false;
+                    }
+                }
+            }"
+        >
             @csrf
             @method('PUT')
 
@@ -28,11 +68,46 @@
 
                     <div class="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-3">
                         <div>
+                            <label for="dni" class="mb-1 block text-sm font-medium text-slate-700">
+                                DNI <span class="text-red-600">*</span>
+                            </label>
+                            <x-input
+                                id="dni"
+                                name="dni"
+                                value="{{ old('dni', $user->dni) }}"
+                                placeholder="Ej. 44556677"
+                                inputmode="numeric"
+                                maxlength="8"
+                                pattern="[0-9]{8}"
+                                x-model="dni"
+                                x-on:input="$el.value = $el.value.replace(/\D/g, '').slice(0, 8); dni = $el.value; mensajeDni = ''; datosDniEncontrados = false"
+                            />
+                            <x-input-error for="dni" />
+                            <button
+                                type="button"
+                                @click="consultarDni"
+                                :disabled="consultandoDni || !/^\d{8}$/.test(dni)"
+                                class="mt-2 inline-flex items-center gap-2 rounded-lg border border-[#020830] px-3 py-1.5 text-xs font-semibold text-[#020830] transition-colors hover:bg-[#020830] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                <span x-show="!consultandoDni">Consultar DNI</span>
+                                <span x-show="consultandoDni" x-cloak>Consultando...</span>
+                            </button>
+                            <p
+                                x-show="mensajeDni"
+                                x-text="mensajeDni"
+                                x-cloak
+                                class="mt-1 text-xs"
+                                :class="datosDniEncontrados ? 'text-green-600' : 'text-red-600'"
+                                aria-live="polite"
+                            ></p>
+                        </div>
+
+                        <div>
                             <label for="nombre" class="mb-1 block text-sm font-medium text-slate-700">
                                 Nombre <span class="text-red-600">*</span>
                             </label>
-                            <x-input id="nombre" name="nombre" value="{{ old('nombre', $user->nombre) }}" placeholder="Ej. María Pérez" />
-                            <x-input-error for="name" />
+                            <x-input id="nombre" name="nombre" value="{{ old('nombre', $user->nombre) }}" placeholder="Ej. Juan Carlos" x-ref="nombre" />
+                            <x-input-error for="nombre" />
                         </div>
 
                         <div>
@@ -46,7 +121,7 @@
                             <label for="apellidos" class="mb-1 block text-sm font-medium text-slate-700">
                                 Apellidos <span class="text-red-600">*</span>
                             </label>
-                            <x-input id="apellidos" name="apellidos" value="{{ old('apellidos',$user->apellidos) }}" placeholder="Perez Gomez" />
+                            <x-input id="apellidos" name="apellidos" value="{{ old('apellidos', $user->apellidos) }}" placeholder="Perez Gomez" x-ref="apellidos" />
                             <x-input-error for="apellidos" />
                         </div>
                     </div>

@@ -29,8 +29,9 @@ class DemoUserSeeder extends Seeder
 
         $this->ensureUsuario(
             [
-                'nombre' => 'Administrador Demo',
-                'apellidos' => '',
+                'dni' => '91000001',
+                'nombre' => 'flavio',
+                'apellidos' => 'Muñoz',
                 'email' => self::ADMIN_EMAIL,
                 'estado' => true,
                 'fecha_inicio' => '2026-11-02',
@@ -44,8 +45,9 @@ class DemoUserSeeder extends Seeder
 
         $this->ensureUsuario(
             [
+                'dni' => '91000002',
                 'nombre' => 'Juan',
-                'apellidos' => 'Pérez Demo',
+                'apellidos' => 'Pérez',
                 'email' => self::PRACTICANTE_EMAIL,
                 'estado' => true,
                 'area_id' => $areaDesarrolloWeb->id,
@@ -61,8 +63,9 @@ class DemoUserSeeder extends Seeder
 
         $this->ensureUsuario(
             [
+                'dni' => '91000003',
                 'nombre' => 'Carlos',
-                'apellidos' => 'Ramírez Demo',
+                'apellidos' => 'Ramírez',
                 'email' => self::CARLOS_EMAIL,
                 'estado' => true,
                 'area_id' => $areaDesarrolloWeb->id,
@@ -78,8 +81,9 @@ class DemoUserSeeder extends Seeder
 
         $this->ensureUsuario(
             [
+                'dni' => '91000004',
                 'nombre' => 'Juan',
-                'apellidos' => 'Pérez Demo',
+                'apellidos' => 'Pérez',
                 'email' => self::JUAN_EMAIL,
                 'estado' => true,
                 'area_id' => $areaDesarrolloWeb->id,
@@ -95,8 +99,9 @@ class DemoUserSeeder extends Seeder
 
         $this->ensureUsuario(
             [
+                'dni' => '91000005',
                 'nombre' => 'María',
-                'apellidos' => 'Torres Demo',
+                'apellidos' => 'Torres',
                 'email' => self::MARIA_EMAIL,
                 'estado' => true,
                 'area_id' => $areaDisenoGrafico->id,
@@ -136,6 +141,11 @@ class DemoUserSeeder extends Seeder
         $atributosAplicar = $esNuevo || $actualizarAtributosDemo
             ? $atributos
             : collect($atributos)->only(['nombre', 'apellidos', 'estado'])->all();
+
+        // El DNI de un usuario existente nunca se sobreescribe desde el seeder.
+        if (! $esNuevo) {
+            unset($atributosAplicar['dni']);
+        }
 
         if (! $usuario->password || ! Hash::check(self::PASSWORD_DEMO, $usuario->password)) {
             $atributosAplicar['password'] = Hash::make(self::PASSWORD_DEMO);

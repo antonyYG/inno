@@ -13,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 use Override;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['nombre', 'apellidos', 'email', 'password', 'fecha_inicio', 'fecha_fin', 'horas_requeridas', 'estado', 'area_id', 'discord_id'])]
+#[Fillable(['dni', 'nombre', 'apellidos', 'email', 'password', 'fecha_inicio', 'fecha_fin', 'horas_requeridas', 'estado', 'area_id', 'discord_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

@@ -76,6 +76,7 @@ class PractiControlDemoSeeder extends Seeder
         return [
             // 1) Puntual: todos los días asistio con jornada completa.
             [
+                'dni' => '91100001',
                 'nombre' => 'Lucía',
                 'apellidos' => 'Fernández Ramos',
                 'email' => 'lucia.fernandez@demo.test',
@@ -104,6 +105,7 @@ class PractiControlDemoSeeder extends Seeder
 
             // 2) Con tardanzas frecuentes, reconexiones y justificaciones de tardanza.
             [
+                'dni' => '91100002',
                 'nombre' => 'Mario',
                 'apellidos' => 'Castillo Vega',
                 'email' => 'mario.castillo@demo.test',
@@ -134,6 +136,7 @@ class PractiControlDemoSeeder extends Seeder
 
             // 3) Irregular: faltas con justificaciones y jornadas variadas.
             [
+                'dni' => '91100003',
                 'nombre' => 'Sofía',
                 'apellidos' => 'Mendoza Torres',
                 'email' => 'sofia.mendoza@demo.test',
@@ -165,6 +168,7 @@ class PractiControlDemoSeeder extends Seeder
 
             // 4) Muchas evidencias pendientes de revisión y una falta justificada.
             [
+                'dni' => '91100004',
                 'nombre' => 'Daniel',
                 'apellidos' => 'Quispe Rojas',
                 'email' => 'daniel.quispe@demo.test',
@@ -196,6 +200,7 @@ class PractiControlDemoSeeder extends Seeder
 
             // 5) Periodo vencido: sus prácticas terminaron el 13/11; no registra el 16.
             [
+                'dni' => '91100005',
                 'nombre' => 'Valeria',
                 'apellidos' => 'Huamán Soto',
                 'email' => 'valeria.huaman@demo.test',

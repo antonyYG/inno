@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DniLookupException;
 use App\Http\Requests\EditUser;
 use App\Http\Requests\UserStoreRequest;
 use App\Models\Area;
 use App\Models\Asistencia;
 use App\Models\User;
+use App\Services\DniLookupService;
 use App\Services\UserService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -178,6 +181,33 @@ class UserController extends Controller implements HasMiddleware
     }
 
     /**
+     * Consulta un DNI en el proveedor configurado sin exponer credenciales.
+     */
+    public function consultarDni(string $dni, DniLookupService $dniLookupService): JsonResponse
+    {
+        if (! preg_match('/^\d{8}$/', $dni)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El DNI debe tener exactamente 8 dígitos.',
+                'code' => 'invalid_input',
+            ], 422);
+        }
+
+        try {
+            return response()->json([
+                'success' => true,
+                'data' => $dniLookupService->consultar($dni),
+            ]);
+        } catch (DniLookupException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+                'code' => $exception->apiCode,
+            ], $exception->responseStatus);
+        }
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     public function destroy(User $user)
@@ -283,10 +313,7 @@ class UserController extends Controller implements HasMiddleware
             now()->locale('es')->translatedFormat($formato)
         );
 
-        $template->setValue('dni', $request->input('dni', '________'));
-        $template->setValue('carrera', $request->input('carrera', '________________'));
-        $template->setValue('institucion', $request->input('institucion', '________'));
-        $template->setValue('semestre', $request->input('semestre', '__'));
+        $template->setValue('dni', $user->dni ?: '________');
 
         File::ensureDirectoryExists(storage_path('app/temp'));
 

@@ -24,6 +24,12 @@ class UserStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'dni' => [
+                'required',
+                'string',
+                'regex:/^\d{8}$/',
+                Rule::unique('usuarios', 'dni'),
+            ],
             'nombre' => 'required|string|max:255',
             'apellidos' => 'required|string|max:255',
             'rol' => 'required',
@@ -55,6 +61,10 @@ class UserStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'dni.required' => 'El DNI es obligatorio.',
+            'dni.string' => 'El DNI debe ser un número de 8 dígitos.',
+            'dni.regex' => 'El DNI debe tener exactamente 8 dígitos.',
+            'dni.unique' => 'Este DNI ya está registrado.',
             'discord_id.required_if' => 'El Discord ID es obligatorio para practicantes.',
             'discord_id.unique' => 'Este Discord ID ya está asociado a otro usuario.',
             'area_id.required_if' => 'El área es obligatoria para practicantes.',
@@ -70,6 +80,10 @@ class UserStoreRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        if ($this->filled('dni')) {
+            $this->merge(['dni' => trim((string) $this->input('dni'))]);
+        }
+
         // Un Discord ID vacío no debe bloquear la unicidad.
         if ($this->input('discord_id') === '') {
             $this->merge(['discord_id' => null]);
