@@ -9,10 +9,11 @@ use App\Models\User;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Storage;
 
 class DemoAsistenciaSeeder extends Seeder
 {
+    use GeneraArchivosDemo;
+
     private const PRACTICANTE_EMAIL = 'practicante@practicontrol.test';
 
     private const CARLOS_EMAIL = 'carlos.ramirez@practicontrol.test';
@@ -194,8 +195,7 @@ class DemoAsistenciaSeeder extends Seeder
                 $asistencia,
                 $fecha,
                 'evidencia',
-                $estado,
-                $this->archivoCompartido('evidencia', $estado)
+                $estado
             );
         }
     }
@@ -247,8 +247,7 @@ class DemoAsistenciaSeeder extends Seeder
                     $asistencia,
                     $fecha,
                     'evidencia',
-                    $patron['evidencia'],
-                    $this->archivoCompartido('evidencia', $patron['evidencia'])
+                    $patron['evidencia']
                 );
             }
 
@@ -257,8 +256,7 @@ class DemoAsistenciaSeeder extends Seeder
                     $asistencia,
                     $fecha,
                     'justificacion',
-                    $patron['justificacion'],
-                    $this->archivoCompartido('justificacion', $patron['justificacion'])
+                    $patron['justificacion']
                 );
             }
         }
@@ -289,8 +287,7 @@ class DemoAsistenciaSeeder extends Seeder
         Asistencia $asistencia,
         string $fecha,
         string $tipo,
-        string $estado,
-        ?string $archivoPath = null
+        string $estado
     ): void {
         $esEvidencia = $tipo === 'evidencia';
 
@@ -310,7 +307,9 @@ class DemoAsistenciaSeeder extends Seeder
             default => null,
         };
 
-        Justificacion::firstOrCreate(
+        $rutaDemo = $this->archivoDemo($asistencia, $fecha, $tipo, $estado, $descripcion);
+
+        $justificacion = Justificacion::firstOrCreate(
             [
                 'asistencia_id' => $asistencia->id,
                 'tipo' => $tipo,
@@ -318,78 +317,12 @@ class DemoAsistenciaSeeder extends Seeder
                 'descripcion' => $descripcion,
             ],
             [
-                'archivo_path' => $archivoPath ?? $this->archivoDemostracion($asistencia, $fecha, $tipo, $estado),
+                'archivo_path' => $rutaDemo,
                 'estado' => $estado,
                 'observacion' => $observacion,
             ]
         );
-    }
 
-    /**
-     * Archivo compartido para las jornadas masivas; evita cientos de PNG duplicados.
-     */
-    private function archivoCompartido(string $tipo, string $estado): string
-    {
-        $ruta = 'evidencias/demo_'.$tipo.'_'.$estado.'.png';
-
-        if (! Storage::disk('public')->exists($ruta)) {
-            Storage::disk('public')->put($ruta, $this->contenidoPng('2026-11-17', $tipo, $estado));
-        }
-
-        return $ruta;
-    }
-
-    /**
-     * Crea, si aún no existe, un PNG local de demostración en el disco public.
-     */
-    private function archivoDemostracion(
-        Asistencia $asistencia,
-        string $fecha,
-        string $tipo,
-        string $estado
-    ): string {
-        $nombre = sprintf(
-            'demo_%s_%d_%s_%s.png',
-            $tipo,
-            $asistencia->usuario_id,
-            str_replace('-', '', $fecha),
-            $estado
-        );
-
-        $ruta = 'evidencias/'.$nombre;
-
-        if (! Storage::disk('public')->exists($ruta)) {
-            Storage::disk('public')->put($ruta, $this->contenidoPng($fecha, $tipo, $estado));
-        }
-
-        return $ruta;
-    }
-
-    /**
-     * PNG valido generado localmente, sin servicios externos ni datos personales.
-     */
-    private function contenidoPng(string $fecha, string $tipo, string $estado): string
-    {
-        if (! extension_loaded('gd')) {
-            return base64_decode(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-            );
-        }
-
-        $imagen = imagecreatetruecolor(800, 400);
-        $fondo = imagecolorallocate($imagen, 245, 247, 250);
-        $tinta = imagecolorallocate($imagen, 40, 45, 60);
-
-        imagefilledrectangle($imagen, 0, 0, 800, 400, $fondo);
-        imagestring($imagen, 5, 40, 160, 'PractiControl - Demo Data', $tinta);
-        imagestring($imagen, 3, 40, 200, ucfirst($tipo).' - '.$estado.' - '.$fecha, $tinta);
-        imagestring($imagen, 3, 40, 230, 'Archivo ficticio sin datos personales', $tinta);
-
-        ob_start();
-        imagepng($imagen);
-        $contenido = (string) ob_get_clean();
-        imagedestroy($imagen);
-
-        return $contenido;
+        $this->actualizarArchivoDemoSiEsGenerico($justificacion->id, $rutaDemo);
     }
 }

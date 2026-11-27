@@ -7,9 +7,7 @@ use App\Models\Asistencia;
 use App\Models\Justificacion;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
-use WikiGods\ImageGenerator\Facades\ImageGenerator;
 
 /**
  * Seeder de datos ficticios para demostración (noviembre 2026).
@@ -28,6 +26,8 @@ use WikiGods\ImageGenerator\Facades\ImageGenerator;
  */
 class PractiControlDemoSeeder extends Seeder
 {
+    use GeneraArchivosDemo;
+
     /** Días laborables del 1 al 16 de noviembre de 2026. */
     private const FECHAS = [
         '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06',
@@ -258,10 +258,6 @@ class PractiControlDemoSeeder extends Seeder
             ]
         );
 
-        if (! $asistencia->wasRecentlyCreated) {
-            return; // Ya existe: el seeder es idempotente.
-        }
-
         // Evidencia de la jornada.
         if (isset($jornada['evidencia'])) {
             $estados = [
@@ -280,16 +276,24 @@ class PractiControlDemoSeeder extends Seeder
             ];
 
             $estado = $estados[$jornada['evidencia']];
+            $descripcion = 'Avance de actividades realizadas durante la jornada de prácticas.';
+            $rutaDemo = $this->archivoDemo($asistencia, $fecha, 'evidencia', $estado['estado'], $descripcion);
 
-            Justificacion::create([
-                'asistencia_id' => $asistencia->id,
-                'tipo' => 'evidencia',
-                'descripcion' => 'Avance de actividades realizadas durante la jornada de prácticas.',
-                'archivo_path' => $this->generarArchivo($usuario, $fecha, 'evidencia'),
-                'observacion' => $estado['observacion'],
-                'estado' => $estado['estado'],
-                'fecha' => $fecha,
-            ]);
+            $justificacion = Justificacion::firstOrCreate(
+                [
+                    'asistencia_id' => $asistencia->id,
+                    'tipo' => 'evidencia',
+                    'fecha' => $fecha,
+                    'descripcion' => $descripcion,
+                ],
+                [
+                    'archivo_path' => $rutaDemo,
+                    'observacion' => $estado['observacion'],
+                    'estado' => $estado['estado'],
+                ]
+            );
+
+            $this->actualizarArchivoDemoSiEsGenerico($justificacion->id, $rutaDemo);
         }
 
         // Justificación de falta o tardanza.
@@ -306,66 +310,23 @@ class PractiControlDemoSeeder extends Seeder
                 'rechazada' => 'No se presentó un documento de sustento válido.',
             ];
 
-            Justificacion::create([
-                'asistencia_id' => $asistencia->id,
-                'tipo' => 'justificacion',
-                'descripcion' => $motivo,
-                'archivo_path' => $this->generarArchivo($usuario, $fecha, 'justificacion'),
-                'observacion' => $observaciones[$jornada['justificacion']],
-                'estado' => $jornada['justificacion'],
-                'fecha' => $fecha,
-            ]);
-        }
-    }
+            $rutaDemo = $this->archivoDemo($asistencia, $fecha, 'justificacion', $jornada['justificacion'], $motivo);
 
-    /**
-     * Genera un archivo PNG ficticio y devuelve su ruta relativa al disco public.
-     */
-    private function generarArchivo(User $usuario, string $fecha, string $tipo): string
-    {
-        $directorio = storage_path('app/public/evidencias');
-        File::ensureDirectoryExists($directorio);
-
-        $prefijo = $tipo === 'evidencia' ? 'Evidencia' : 'Justificacion';
-        $texto = "{$prefijo} - {$usuario->nombre} {$usuario->apellidos} - {$fecha}";
-
-        try {
-            $ruta = ImageGenerator::image(
-                dir: $directorio,
-                text: $texto,
-                width: 800,
-                height: 600,
-                fullPath: true,
-                format: 'png',
-                category: 'office',
+            $justificacion = Justificacion::firstOrCreate(
+                [
+                    'asistencia_id' => $asistencia->id,
+                    'tipo' => 'justificacion',
+                    'fecha' => $fecha,
+                    'descripcion' => $motivo,
+                ],
+                [
+                    'archivo_path' => $rutaDemo,
+                    'observacion' => $observaciones[$jornada['justificacion']],
+                    'estado' => $jornada['justificacion'],
+                ]
             );
-        } catch (\Throwable) {
-            // Respaldo sin red: PNG válido generado con GD.
-            $ruta = $this->generarPngConGd($directorio, $texto);
+
+            $this->actualizarArchivoDemoSiEsGenerico($justificacion->id, $rutaDemo);
         }
-
-        return 'evidencias/'.basename($ruta);
-    }
-
-    /**
-     * Genera un PNG simple con el texto indicado usando GD.
-     */
-    private function generarPngConGd(string $directorio, string $texto): string
-    {
-        $imagen = imagecreatetruecolor(800, 600);
-        $fondo = imagecolorallocate($imagen, 245, 247, 250);
-        $tinta = imagecolorallocate($imagen, 40, 45, 60);
-
-        imagefilledrectangle($imagen, 0, 0, 800, 600, $fondo);
-        imagestring($imagen, 4, 40, 280, substr($texto, 0, 60), $tinta);
-        imagestring($imagen, 3, 40, 310, 'PractiControl - datos de demostracion', $tinta);
-
-        $nombre = 'demo_'.preg_replace('/[^a-z0-9]+/i', '_', $texto).'.png';
-        $ruta = $directorio.'/'.$nombre;
-
-        imagepng($imagen, $ruta);
-        imagedestroy($imagen);
-
-        return $ruta;
     }
 }

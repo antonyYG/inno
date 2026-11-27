@@ -7,16 +7,13 @@ use App\Models\Justificacion;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\File;
-use WikiGods\ImageGenerator\Facades\ImageGenerator;
 
 class AsistenciaJustificacionSeeder extends Seeder
 {
+    use GeneraArchivosDemo;
+
     public function run(): void
     {
-        $directorio = storage_path('app/public/evidencias');
-
-        File::ensureDirectoryExists($directorio);
         $practicantes = User::role('practicante')
             ->where('estado', true)
             ->get();
@@ -81,33 +78,35 @@ class AsistenciaJustificacionSeeder extends Seeder
                     // Generar evidencia para asistencias y tardanzas
                     if (in_array($estado, ['asistio', 'tardanza'])) {
 
-                        $imagen = ImageGenerator::image(
-                            dir: $directorio,
-                            text: 'Evidencia de practica - '.$practicante->nombre,
-                            width: 800,
-                            height: 600,
-                            fullPath: true,
-                            format: 'png',
-                            category: 'office'
+                        $descripcion = 'Evidencia de actividades realizadas durante la jornada de prácticas.';
+                        $estadoEvidencia = fake()->randomElement([
+                            'pendiente',
+                            'aprobada',
+                            'rechazada',
+                        ]);
+                        $rutaDemo = $this->archivoDemo(
+                            $asistencia,
+                            $fecha->toDateString(),
+                            'evidencia',
+                            $estadoEvidencia,
+                            $descripcion
                         );
 
-                        Justificacion::firstOrCreate(
+                        $justificacion = Justificacion::firstOrCreate(
                             [
                                 'asistencia_id' => $asistencia->id,
                                 'tipo' => 'evidencia',
                             ],
                             [
-                                'descripcion' => 'Evidencia de actividades realizadas durante la jornada de prácticas.',
-                                'archivo_path' => 'evidencias/'.basename($imagen),
+                                'descripcion' => $descripcion,
+                                'archivo_path' => $rutaDemo,
                                 'observacion' => null,
-                                'estado' => fake()->randomElement([
-                                    'pendiente',
-                                    'aprobada',
-                                    'rechazada',
-                                ]),
+                                'estado' => $estadoEvidencia,
                                 'fecha' => $fecha->toDateString(),
                             ]
                         );
+
+                        $this->actualizarArchivoDemoSiEsGenerico($justificacion->id, $rutaDemo);
                     }
 
                     // Generar justificación para faltas y tardanzas
@@ -122,27 +121,28 @@ class AsistenciaJustificacionSeeder extends Seeder
 
                         if (! $justificacionExistente) {
 
-                            $imagen = ImageGenerator::image(
-                                dir: $directorio,
-                                text: 'Documento de justificacion - '.$practicante->nombre,
-                                width: 800,
-                                height: 600,
-                                fullPath: true,
-                                format: 'png',
-                                category: 'office'
+                            $descripcion = $estado === 'falto'
+                                ? 'Solicito justificar mi inasistencia por motivos personales.'
+                                : 'Solicito justificar mi tardanza por inconvenientes en el traslado.';
+                            $rutaDemo = $this->archivoDemo(
+                                $asistencia,
+                                $fecha->toDateString(),
+                                'justificacion',
+                                'pendiente',
+                                $descripcion
                             );
 
-                            Justificacion::create([
+                            $justificacion = Justificacion::create([
                                 'asistencia_id' => $asistencia->id,
                                 'tipo' => 'justificacion',
-                                'descripcion' => $estado === 'falto'
-                                    ? 'Solicito justificar mi inasistencia por motivos personales.'
-                                    : 'Solicito justificar mi tardanza por inconvenientes en el traslado.',
-                                'archivo_path' => 'evidencias/'.basename($imagen),
+                                'descripcion' => $descripcion,
+                                'archivo_path' => $rutaDemo,
                                 'observacion' => null,
                                 'estado' => 'pendiente',
                                 'fecha' => $fecha->toDateString(),
                             ]);
+
+                            $this->actualizarArchivoDemoSiEsGenerico($justificacion->id, $rutaDemo);
                         }
                     }
 

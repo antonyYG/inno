@@ -70,26 +70,26 @@ test('crea las cuentas demo y sus roles sin duplicarlos al repetirse', function 
         'maria.torres@practicontrol.test',
     ];
 
-    expect($admin->nombre)->toBe('Administrador Demo')
+    expect($admin->nombre)->toBe('flavio')
         ->and(Hash::check('12345678', $admin->password))->toBeTrue()
         ->and($admin->hasRole('admin'))->toBeTrue()
         ->and($practicante->nombre)->toBe('Juan')
-        ->and($practicante->apellidos)->toBe('Pérez Demo')
+        ->and($practicante->apellidos)->toBe('Pérez')
         ->and($practicante->discord_id)->toBe('demo-practicante-0001')
         ->and($carlos->nombre)->toBe('Carlos')
-        ->and($carlos->apellidos)->toBe('Ramírez Demo')
+        ->and($carlos->apellidos)->toBe('Ramírez')
         ->and($carlos->area?->nombre)->toBe('Desarrollo web')
         ->and($carlos->discord_id)->toBe('demo-carlos-0001')
         ->and($carlos->fecha_inicio->toDateString())->toBe('2026-08-10')
         ->and($carlos->fecha_fin->toDateString())->toBe('2026-11-17')
         ->and($juan->nombre)->toBe('Juan')
-        ->and($juan->apellidos)->toBe('Pérez Demo')
+        ->and($juan->apellidos)->toBe('Pérez')
         ->and($juan->email)->toBe('juan.perez@practicontrol.test')
         ->and($juan->area?->nombre)->toBe('Desarrollo web')
         ->and($juan->discord_id)->toBe('demo-juan-0001')
         ->and($juan->fecha_inicio->toDateString())->toBe('2026-09-10')
         ->and($maria->nombre)->toBe('María')
-        ->and($maria->apellidos)->toBe('Torres Demo')
+        ->and($maria->apellidos)->toBe('Torres')
         ->and($maria->area?->nombre)->toBe('Diseño gráfico')
         ->and($maria->discord_id)->toBe('demo-maria-0001')
         ->and($maria->fecha_inicio->toDateString())->toBe('2026-10-23')
@@ -186,11 +186,13 @@ test('genera asistencias, evidencias y justificaciones coherentes sin duplicados
 
     $this->seed(DemoDataSeeder::class);
 
+    $archivosDemo = collect(Storage::disk('public')->allFiles('evidencias'))
+        ->filter(fn (string $ruta) => str_starts_with(basename($ruta), 'demo_real_'));
+
     expect(Asistencia::count())->toBe(151)
         ->and(Justificacion::count())->toBe(150)
-        ->and(collect(Storage::disk('public')->allFiles('evidencias'))->filter(
-            fn (string $ruta) => str_starts_with(basename($ruta), 'demo_')
-        )->count())->toBe(18);
+        ->and($archivosDemo->count())->toBe(150)
+        ->and($archivosDemo->unique()->count())->toBe(150);
 });
 
 test('Carlos acumula exactamente 360 horas con la logica real del sistema', function () {
