@@ -11,15 +11,21 @@ class AuditoriaService
         string $accion,
         string $descripcion,
         array $datosAnteriores = [],
-        array $datosNuevos = []
+        array $datosNuevos = [],
+        ?Model $causer = null
     ): void {
-        activity('auditoria')
+        $registro = activity('auditoria')
             ->performedOn($modelo)
             ->event($accion)
             ->withProperties([
                 'datos_anteriores' => $datosAnteriores,
                 'datos_nuevos' => $datosNuevos,
-            ])
-            ->log($descripcion);
+            ]);
+
+        if ($causer) {
+            $registro->by($causer);
+        }
+
+        $registro->log($descripcion);
     }
 }

@@ -7,11 +7,16 @@ use App\Models\Asistencia;
 use App\Models\Justificacion;
 use App\Models\User;
 use App\Notifications\SolicitudPracticaNotification;
+use App\Services\EvidenciaAsistenciaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 class JustificacionController extends Controller
 {
+    public function __construct(
+        protected EvidenciaAsistenciaService $evidenciaService
+    ) {}
     // public function index()
     // {
     //     return view('admin.justificaciones.index');
@@ -43,16 +48,17 @@ class JustificacionController extends Controller
             abort(403);
         }
 
-        // No se permite otra evidencia si ya hay una pendiente o aprobada.
-        $yaEnviada = $asistencia->justificaciones()
-            ->where('tipo', 'evidencia')
-            ->whereIn('estado', ['pendiente', 'aprobada'])
-            ->exists();
-
-        if ($yaEnviada) {
+        if ($this->evidenciaService->plazoVencido($asistencia)) {
             return back()->with(
                 'error',
-                'Ya enviaste tu evidencia de esta jornada, espera su validación.'
+                'El plazo para presentar la evidencia venció a las 15:00 del día de la asistencia.'
+            );
+        }
+
+        if (! $this->evidenciaService->puedePresentarEvidencia($asistencia)) {
+            return back()->with(
+                'error',
+                'No puedes presentar una nueva evidencia para esta jornada.'
             );
         }
 
@@ -61,15 +67,39 @@ class JustificacionController extends Controller
             'descripcion' => 'required|string|max:500',
         ]);
 
-        $archivoPath = $request->file('archivo')->store('evidencias', 'public');
+        $justificacion = DB::transaction(function () use ($request, $asistencia, $data) {
+            $bloqueada = Asistencia::query()
+                ->whereKey($asistencia->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $justificacion = $asistencia->justificaciones()->create([
-            'fecha' => now(),
-            'archivo_path' => $archivoPath,
-            'tipo' => 'evidencia',
-            'estado' => 'pendiente',
-            'descripcion' => $data['descripcion'],
-        ]);
+            if ($this->evidenciaService->plazoVencido($bloqueada)) {
+                return 'vencido';
+            }
+
+            if (! $this->evidenciaService->puedePresentarEvidencia($bloqueada)) {
+                return 'no_disponible';
+            }
+
+            $archivoPath = $request->file('archivo')->store('evidencias', 'public');
+
+            return $bloqueada->justificaciones()->create([
+                'fecha' => now(),
+                'archivo_path' => $archivoPath,
+                'tipo' => 'evidencia',
+                'estado' => 'pendiente',
+                'descripcion' => $data['descripcion'],
+            ]);
+        });
+
+        if (is_string($justificacion)) {
+            return back()->with(
+                'error',
+                $justificacion === 'vencido'
+                    ? 'El plazo para presentar la evidencia venció a las 15:00 del día de la asistencia.'
+                    : 'Ya enviaste tu evidencia de esta jornada, espera su validación.'
+            );
+        }
 
         Notification::send(
             User::role('admin')->get(),
@@ -100,19 +130,6 @@ class JustificacionController extends Controller
             return back()->with(
                 'error',
                 'Solo puedes presentar una justificación cuando tienes una falta o una tardanza.'
-            );
-        }
-
-        // Si la falta proviene de una evidencia rechazada, es definitiva: no admite justificación.
-        $evidenciaRechazada = $asistencia->justificaciones()
-            ->where('tipo', 'evidencia')
-            ->where('estado', 'rechazada')
-            ->exists();
-
-        if ($evidenciaRechazada) {
-            return back()->with(
-                'error',
-                'Tu asistencia fue rechazada y se considera como falta, no admite justificación.'
             );
         }
 

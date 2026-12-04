@@ -152,26 +152,33 @@
                         </p>
                     </div>
 
-                    @switch($seguimiento['estado_seguimiento'])
+                    @switch($seguimiento['estado_periodo'])
 
-                        @case('completado')
+                        @case('horas_completadas')
                             <span class="inline-flex w-fit items-center gap-2 rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
                                 <i class="fa-solid fa-circle-check"></i>
-                                Prácticas completadas
+                                Horas completadas
                             </span>
                             @break
 
-                        @case('vencido')
+                        @case('pendiente_revision')
+                            <span class="inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+                                <i class="fa-solid fa-clock-rotate-left"></i>
+                                Pendiente de revisión administrativa
+                            </span>
+                            @break
+
+                        @case('fuera_de_periodo')
                             <span class="inline-flex w-fit items-center gap-2 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
                                 <i class="fa-solid fa-circle-exclamation"></i>
-                                Periodo vencido
+                                Fuera de periodo
                             </span>
                             @break
 
                         @default
                             <span class="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
                                 <i class="fa-solid fa-spinner"></i>
-                                En curso
+                                En periodo
                             </span>
 
                     @endswitch
@@ -180,6 +187,21 @@
 
 
                 <div class="space-y-6 p-5">
+
+                    @if ($seguimiento['horas_completadas'])
+                        <div class="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                            <i class="fa-solid fa-circle-check mr-2"></i>
+                            Has completado el total de horas requeridas
+                            ({{ $seguimiento['horas_requeridas'] }} horas). ¡Felicitaciones!
+                        </div>
+                    @elseif ($seguimiento['estado_periodo'] === 'pendiente_revision')
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                            <i class="fa-solid fa-clock-rotate-left mr-2"></i>
+                            Tu periodo de prácticas finalizó el {{ $seguimiento['fecha_fin'] ?? 'la fecha prevista' }}
+                            y te faltan {{ $seguimiento['horas_restantes'] }} horas.
+                            Tu caso está pendiente de revisión administrativa.
+                        </div>
+                    @endif
 
                     {{-- Progreso general --}}
                     <div>
@@ -208,7 +230,7 @@
 
                             <div
                                 class="h-full rounded-full transition-all duration-700
-                                {{ $seguimiento['estado_seguimiento'] === 'completado' ? 'bg-green-500' : ($seguimiento['estado_seguimiento'] === 'vencido' ? 'bg-red-500' : 'bg-blue-600') }}"
+                                {{ $seguimiento['horas_completadas'] ? 'bg-green-500' : ($seguimiento['estado_periodo'] === 'pendiente_revision' ? 'bg-amber-500' : 'bg-blue-600') }}"
                                 style="width: {{ $porcentaje }}%">
                             </div>
 
@@ -239,11 +261,11 @@
                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                             <div class="flex items-center gap-2 text-sm text-slate-500">
                                 <i class="fa-solid fa-hourglass-start text-amber-500"></i>
-                                Horas pendientes
+                                Horas restantes
                             </div>
 
                             <p class="mt-3 text-2xl font-semibold tabular-nums text-slate-900">
-                                {{ $seguimiento['horas_pendientes'] }}
+                                {{ $seguimiento['horas_restantes'] }}
                             </p>
 
                             <p class="mt-1 text-xs text-slate-500">

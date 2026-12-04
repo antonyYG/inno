@@ -1,6 +1,9 @@
 <?php
 
+use App\Enum\EstadoAsistenciaEnum;
+use App\Models\Asistencia;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -46,6 +49,47 @@ function crearPracticante(array $atributos = []): User
         'discord_id' => '123456789012345678',
         'estado' => true,
     ], $atributos), 'practicante');
+}
+
+/**
+ * Crea una asistencia con un tiempo trabajado determinado.
+ */
+function crearAsistenciaRegistrada(
+    User $usuario,
+    string $fecha,
+    string $tiempo,
+    EstadoAsistenciaEnum $tipo = EstadoAsistenciaEnum::ASISTIO
+): Asistencia {
+    return Asistencia::create([
+        'usuario_id' => $usuario->id,
+        'fecha' => $fecha,
+        'tipo' => $tipo,
+        'hora_inicio' => '08:00:00',
+        'hora_fin' => '13:00:00',
+        'tiempo_trabajado' => $tiempo,
+    ]);
+}
+
+/**
+ * Genera jornadas válidas en días laborables distintos.
+ */
+function crearJornadasRegistradas(
+    User $usuario,
+    int $cantidad,
+    string $tiempo = '05:00:00',
+    string $fechaInicio = '2026-01-05'
+): void {
+    $fecha = Carbon::parse($fechaInicio)->startOfDay();
+    $creadas = 0;
+
+    while ($creadas < $cantidad) {
+        if ($fecha->isWeekday()) {
+            crearAsistenciaRegistrada($usuario, $fecha->toDateString(), $tiempo);
+            $creadas++;
+        }
+
+        $fecha->addDay();
+    }
 }
 
 /*

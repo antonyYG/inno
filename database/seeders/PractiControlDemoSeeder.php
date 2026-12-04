@@ -86,7 +86,6 @@ class PractiControlDemoSeeder extends Seeder
                 'estado' => true,
                 'fecha_inicio' => '2026-11-02',
                 'fecha_fin' => '2026-12-18',
-                'horas_requeridas' => 360,
                 'asistencias' => [
                     '2026-11-02' => ['tipo' => 'asistio', 'inicio' => '08:00:00', 'fin' => '13:00:00', 'tiempo' => '05:00:00', 'evidencia' => 'aprobada'],
                     '2026-11-03' => ['tipo' => 'asistio', 'inicio' => '08:00:00', 'fin' => '13:00:00', 'tiempo' => '05:00:00', 'evidencia' => 'aprobada'],
@@ -115,7 +114,6 @@ class PractiControlDemoSeeder extends Seeder
                 'estado' => true,
                 'fecha_inicio' => '2026-11-02',
                 'fecha_fin' => '2026-12-18',
-                'horas_requeridas' => 360,
                 'asistencias' => [
                     '2026-11-02' => ['tipo' => 'asistio', 'inicio' => '08:00:00', 'fin' => '13:00:00', 'tiempo' => '05:00:00', 'evidencia' => 'aprobada'],
                     '2026-11-03' => ['tipo' => 'tardanza', 'inicio' => '08:25:00', 'fin' => '13:00:00', 'tiempo' => '04:35:00', 'evidencia' => 'aprobada'],
@@ -146,7 +144,6 @@ class PractiControlDemoSeeder extends Seeder
                 'estado' => true,
                 'fecha_inicio' => '2026-11-02',
                 'fecha_fin' => '2026-12-18',
-                'horas_requeridas' => 360,
                 'asistencias' => [
                     '2026-11-02' => ['tipo' => 'asistio', 'inicio' => '08:00:00', 'fin' => '13:00:00', 'tiempo' => '05:00:00', 'evidencia' => 'aprobada'],
                     '2026-11-03' => ['tipo' => 'tardanza', 'inicio' => '08:35:00', 'fin' => '13:00:00', 'tiempo' => '04:25:00', 'evidencia' => 'pendiente'],
@@ -178,7 +175,6 @@ class PractiControlDemoSeeder extends Seeder
                 'estado' => true,
                 'fecha_inicio' => '2026-11-02',
                 'fecha_fin' => '2026-12-18',
-                'horas_requeridas' => 360,
                 'asistencias' => [
                     '2026-11-02' => ['tipo' => 'tardanza', 'inicio' => '08:30:00', 'fin' => '13:00:00', 'tiempo' => '04:30:00', 'evidencia' => 'pendiente'],
                     '2026-11-03' => ['tipo' => 'asistio', 'inicio' => '08:00:00', 'fin' => '13:00:00', 'tiempo' => '05:00:00', 'evidencia' => 'pendiente'],
@@ -210,7 +206,6 @@ class PractiControlDemoSeeder extends Seeder
                 'estado' => true,
                 'fecha_inicio' => '2026-11-02',
                 'fecha_fin' => '2026-11-13',
-                'horas_requeridas' => 360,
                 'asistencias' => [
                     '2026-11-02' => ['tipo' => 'asistio', 'inicio' => '08:00:00', 'fin' => '13:00:00', 'tiempo' => '05:00:00', 'evidencia' => 'aprobada'],
                     // Falta sin justificar.

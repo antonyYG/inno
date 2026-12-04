@@ -32,6 +32,7 @@ class ReporteAuditoriaService implements ReporteServiceContract
         'justificacion_rechazada' => 'rechazada',
         'evidencia_rechazada' => 'rechazada',
         'actividad_diaria' => 'actividad',
+        'falta_por_vencimiento_evidencia' => 'actividad',
     ];
 
     public function __construct(

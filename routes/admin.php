@@ -22,6 +22,11 @@ Route::get('/dni/{dni}/consultar', [UserController::class, 'consultarDni'])
     ->name('users.dni.consultar');
 Route::resource('/users', UserController::class);
 
+// Ampliación del periodo de prácticas (solo administradores).
+Route::put('/users/{user}/ampliar-periodo', [UserController::class, 'ampliarPeriodo'])
+    ->middleware(['role:admin', 'can:edit.users'])
+    ->name('users.ampliar-periodo');
+
 // Areas
 Route::get('/areas/data', [AreaController::class, 'data'])->name('areas.data');
 Route::resource('/areas', AreaController::class);

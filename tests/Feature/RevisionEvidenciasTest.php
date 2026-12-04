@@ -3,14 +3,23 @@
 use App\Models\Asistencia;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+beforeEach(function (): void {
+    Carbon::setTestNow(Carbon::create(2026, 11, 16, 12, 0, 0, 'America/Lima'));
+});
+
+afterEach(function (): void {
+    Carbon::setTestNow();
+});
+
 /*
 | Escenarios de revisión de evidencias y justificaciones:
-| - Tardanza conservada al aprobar evidencia o justificación.
+| - Aprobar una evidencia conserva el estado original (PENDIENTE o TARDANZA).
+| - Rechazar una evidencia no registra falta: solo la invalida.
 | - Justificación de falta aprobada -> justificado.
-| - Rechazo -> falta.
 | - Un practicante no puede tocar registros de otro.
 */
 
@@ -49,7 +58,7 @@ it('aprobar la evidencia de una tardanza NO la convierte en asistio', function (
         ->and($asistencia->fresh()->justificaciones()->where('tipo', 'evidencia')->first()->estado)->toBe('aprobada');
 });
 
-it('aprobar la evidencia de una asistencia pendiente la marca como asistio', function () {
+it('aprobar la evidencia de una asistencia pendiente conserva el estado pendiente', function () {
     $admin = crearAdmin();
     $practicante = crearPracticante();
     $asistencia = crearJornada($practicante, 'pendiente');
@@ -65,10 +74,11 @@ it('aprobar la evidencia de una asistencia pendiente la marca como asistio', fun
         ->post(route('admin.asistencias.validar', $asistencia))
         ->assertOk();
 
-    expect($asistencia->fresh()->tipo->value)->toBe('asistio');
+    expect($asistencia->fresh()->tipo->value)->toBe('pendiente')
+        ->and($asistencia->fresh()->justificaciones()->where('tipo', 'evidencia')->first()->estado)->toBe('aprobada');
 });
 
-it('rechazar la evidencia registra la falta definitiva', function () {
+it('rechazar la evidencia conserva el estado original y permite reenviar', function () {
     $admin = crearAdmin();
     $practicante = crearPracticante();
     $asistencia = crearJornada($practicante, 'tardanza');
@@ -84,7 +94,17 @@ it('rechazar la evidencia registra la falta definitiva', function () {
         ->post(route('admin.asistencias.rechazar', $asistencia), ['observacion' => 'No corresponde'])
         ->assertOk();
 
-    expect($asistencia->fresh()->tipo->value)->toBe('falto');
+    expect($asistencia->fresh()->tipo->value)->toBe('tardanza')
+        ->and($asistencia->fresh()->justificaciones()->where('tipo', 'evidencia')->first()->estado)->toBe('rechazada');
+
+    $this->actingAs($practicante)
+        ->post(route('admin.practicing.evidencias.store', $asistencia), [
+            'archivo' => UploadedFile::fake()->image('corregida.png'),
+            'descripcion' => 'Evidencia corregida',
+        ])
+        ->assertRedirect();
+
+    expect($asistencia->fresh()->justificaciones()->where('tipo', 'evidencia')->count())->toBe(2);
 });
 
 it('el practicante presenta justificación de tardanza', function () {

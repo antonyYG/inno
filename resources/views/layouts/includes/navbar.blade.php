@@ -26,7 +26,6 @@
                 </a>
             </div>
             <div class="flex items-center">
-                @if (auth()->user()->hasRole('admin'))
                 <div id="admin-notificaciones" class="relative mr-2 sm:mr-4" data-url="{{ route('admin.notificaciones.data') }}"
                     data-read-url="{{ route('admin.notificaciones.read', ':id') }}">
                     <button type="button" id="btn-notificaciones"
@@ -89,7 +88,6 @@
                         </div>
                     </div>
                 </div>
-                @endif
                 <div class="flex items-center ms-3">
                     <div>
                         <button type="button"

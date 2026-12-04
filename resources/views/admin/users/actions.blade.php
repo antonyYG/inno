@@ -1,11 +1,6 @@
 @php
     $esPracticante = $user->hasRole('practicante');
-
-    $horasRequeridas = (int) ($user->horas_requeridas ?: 360);
-
-    $segundosAcumulados = (int) ($user->segundos_acumulados ?? 0);
-
-    $cumplioHoras = $segundosAcumulados >= ($horasRequeridas * 3600);
+    $cumplioHoras = (bool) ($horasCompletadas ?? false);
 @endphp
 
 <div class="flex items-center gap-4">
@@ -35,7 +30,7 @@
 
         <span
             class="inline-flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg text-slate-300"
-            title="No cumple las {{ $horasRequeridas }} horas requeridas">
+            title="No cumple las horas requeridas">
 
             <i class="fa-regular fa-file"></i>
         </span>

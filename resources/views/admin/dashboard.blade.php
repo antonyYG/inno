@@ -202,26 +202,33 @@
 
                                     {{-- Estado --}}
                                     <div>
-                                        @switch($practicante['estado_seguimiento'])
+                                        @switch($practicante['estado_periodo'])
 
-                                            @case('completado')
+                                            @case('horas_completadas')
                                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
                                                     <i class="fa-solid fa-circle-check"></i>
-                                                    Completado
+                                                    Horas completadas
                                                 </span>
                                                 @break
 
-                                            @case('vencido')
+                                            @case('pendiente_revision')
+                                                <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+                                                    <i class="fa-solid fa-clock-rotate-left"></i>
+                                                    Pendiente de revisión
+                                                </span>
+                                                @break
+
+                                            @case('fuera_de_periodo')
                                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
                                                     <i class="fa-solid fa-circle-exclamation"></i>
-                                                    Vencido
+                                                    Fuera de periodo
                                                 </span>
                                                 @break
 
                                             @default
                                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
                                                     <i class="fa-solid fa-spinner"></i>
-                                                    En curso
+                                                    En periodo
                                                 </span>
 
                                         @endswitch
@@ -249,6 +256,25 @@
                                         </strong>
                                     </span>
 
+                                    <span>
+                                        <i class="fa-solid fa-calendar-day mr-1.5"></i>
+                                        Faltas:
+                                        <strong class="font-medium text-slate-700">
+                                            {{ $practicante['dias_faltas'] }}
+                                        </strong>
+                                        <span class="text-slate-400">
+                                            (justificadas: {{ $practicante['dias_justificados'] }})
+                                        </span>
+                                    </span>
+
+                                    <span>
+                                        <i class="fa-solid fa-arrows-right-left mr-1.5"></i>
+                                        Ampliación sugerida:
+                                        <strong class="font-medium text-slate-700">
+                                            {{ $practicante['dias_ampliacion_recomendados'] }} días
+                                        </strong>
+                                    </span>
+
                                 </div>
 
 
@@ -259,6 +285,11 @@
 
                                         <span class="text-xs font-medium text-slate-600">
                                             Cumplimiento de horas
+                                            @if ($practicante['horas_completadas'])
+                                                <span class="ml-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-700">
+                                                    {{ $practicante['horas_requeridas'] }}/{{ $practicante['horas_requeridas'] }} completadas
+                                                </span>
+                                            @endif
                                         </span>
 
                                         <span class="text-sm font-semibold tabular-nums text-slate-900">
@@ -271,7 +302,7 @@
 
                                         <div
                                             class="h-full rounded-full transition-all duration-500
-                                            {{ $practicante['estado_seguimiento'] === 'completado' ? 'bg-green-500' : ($practicante['estado_seguimiento'] === 'vencido' ? 'bg-red-500' : 'bg-blue-600') }}"
+                                            {{ $practicante['horas_completadas'] ? 'bg-green-500' : ($practicante['estado_periodo'] === 'pendiente_revision' ? 'bg-amber-500' : 'bg-blue-600') }}"
                                             style="width: {{ min(100, max(0, $practicante['porcentaje'])) }}%">
                                         </div>
 
@@ -296,11 +327,11 @@
 
                                     <div class="rounded-lg bg-slate-50 p-3">
                                         <p class="text-xs text-slate-500">
-                                            Horas pendientes
+                                            Horas restantes
                                         </p>
 
                                         <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
-                                            {{ $practicante['horas_pendientes'] }}
+                                            {{ $practicante['horas_restantes'] }}
                                             <span class="text-xs font-normal text-slate-500">h</span>
                                         </p>
                                     </div>
@@ -317,6 +348,106 @@
                                     </div>
 
                                 </div>
+
+                                {{-- Ampliación del periodo (recomendación para el administrador) --}}
+                                @if ($practicante['necesita_ampliacion'])
+                                    <div x-data="{
+                                        open: false,
+                                        async confirmar(event) {
+                                            const respuesta = await Swal.fire({
+                                                title: '¿Ampliar el periodo?',
+                                                text: 'Se actualizará la fecha de fin y la decisión quedará registrada en la auditoría.',
+                                                icon: 'question',
+                                                showCancelButton: true,
+                                                confirmButtonText: 'Sí, ampliar',
+                                                cancelButtonText: 'Cancelar',
+                                                confirmButtonColor: '#020830',
+                                            });
+
+                                            if (respuesta.isConfirmed) {
+                                                event.target.submit();
+                                            }
+                                        },
+                                    }">
+
+                                        <button
+                                            type="button"
+                                            @click="open = true"
+                                            class="inline-flex w-fit items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+                                        >
+                                            <i class="fa-solid fa-calendar-plus"></i>
+                                            Ampliar fecha de fin
+                                        </button>
+
+                                        <x-modal x-show="open" x-transition x-cloak title="Ampliar periodo de prácticas">
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.users.ampliar-periodo', $practicante['email']) }}"
+                                                @submit.prevent="confirmar($event)"
+                                            >
+                                                @csrf
+                                                @method('PUT')
+
+                                                <p class="mb-4 text-sm text-slate-600">
+                                                    Practicante:
+                                                    <strong class="text-slate-900">
+                                                        {{ $practicante['nombre'] }} {{ $practicante['apellidos'] }}
+                                                    </strong>
+                                                </p>
+
+                                                <p class="mb-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                                                    Fecha de fin actual:
+                                                    <strong class="text-slate-900">
+                                                        {{ $practicante['fecha_fin'] ?? 'No definida' }}
+                                                    </strong>
+                                                    <br>
+                                                    Días de ampliación sugeridos:
+                                                    <strong class="text-slate-900">
+                                                        {{ $practicante['dias_ampliacion_recomendados'] }}
+                                                    </strong>
+                                                </p>
+
+                                                <div class="mb-4">
+                                                    <label for="fecha_fin_{{ $practicante['id'] }}" class="mb-1 block text-sm font-medium text-slate-700">
+                                                        Nueva fecha de fin
+                                                    </label>
+                                                    <x-input
+                                                        id="fecha_fin_{{ $practicante['id'] }}"
+                                                        type="date"
+                                                        name="fecha_fin"
+                                                        :value="$practicante['fecha_fin_original']"
+                                                        :min="$practicante['fecha_fin_original']"
+                                                        required
+                                                    />
+                                                    <x-input-error for="fecha_fin" />
+                                                </div>
+
+                                                <div class="mb-4">
+                                                    <label for="motivo_{{ $practicante['id'] }}" class="mb-1 block text-sm font-medium text-slate-700">
+                                                        Motivo de la ampliación
+                                                    </label>
+                                                    <textarea
+                                                        id="motivo_{{ $practicante['id'] }}"
+                                                        name="motivo"
+                                                        rows="3"
+                                                        required
+                                                        maxlength="500"
+                                                        placeholder="Ej. Se otorgan días adicionales por las faltas registradas"
+                                                        class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-[#020830] focus:outline-none focus:ring-2 focus:ring-[#020830]/20"
+                                                    ></textarea>
+                                                    <x-input-error for="motivo" />
+                                                </div>
+
+                                                <div class="flex justify-end gap-2">
+                                                    <x-button type="submit">Guardar ampliación</x-button>
+                                                    <x-button-danger type="button" @click="open = false" class="bg-gray-500 hover:bg-gray-600">
+                                                        Cancelar
+                                                    </x-button-danger>
+                                                </div>
+                                            </form>
+                                        </x-modal>
+                                    </div>
+                                @endif
 
                             </div>
 

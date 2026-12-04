@@ -475,6 +475,17 @@
 
                             </div>
 
+                            <div
+                                x-show="!isFalta() && plazoEvidenciaVencido()"
+                                x-cloak
+                                class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                                <i class="fa-solid fa-clock text-amber-600 mt-0.5"></i>
+                                <div class="text-xs text-amber-800">
+                                    <p class="font-semibold">Plazo de aprobación vencido</p>
+                                    <p class="mt-0.5">La evidencia debía aprobarse antes de las 3:00 p. m. del día de la asistencia. Ya no puede validarse; solo puede rechazarse.</p>
+                                </div>
+                            </div>
+
                             <div>
                                 <label class="mb-2 block text-xs font-semibold text-gray-700">
                                     Observación del administrador
@@ -493,6 +504,7 @@
                                 type="button"
                                 @click="validateAttendance()"
                                 :disabled="sendingReview"
+                                x-show="isFalta() || !plazoEvidenciaVencido()"
                                 class="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50">
 
                                 <i class="fa-solid fa-check"></i>
@@ -977,6 +989,12 @@
 
                             justificaciones: justificaciones,
 
+                            evidencia_aprobada: !!props.evidencia_aprobada,
+
+                            plazo_evidencia_vencido: !!props.plazo_evidencia_vencido,
+
+                            fecha_limite_evidencia: props.fecha_limite_evidencia || null,
+
                             validado_por: props.validado_por || null,
 
                             validado_en: props.validado_en || null
@@ -1017,6 +1035,10 @@
 
                     isFalta() {
                         return !!(this.selectedAttendance && this.selectedAttendance.tipo === 'falto');
+                    },
+
+                    plazoEvidenciaVencido() {
+                        return !!this.selectedAttendance?.plazo_evidencia_vencido;
                     },
 
                     // Justificación a revisar: la más reciente

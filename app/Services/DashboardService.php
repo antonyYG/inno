@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Models\Area;
 use App\Models\Asistencia;
 use App\Models\User;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
-    public function getDashboardAdmin()
+    public function __construct(
+        protected PracticaService $practicaService
+    ) {}
+
+    public function getDashboardAdmin(): array
     {
         $pracActivos = User::role('practicante')
             ->where('estado', true)
@@ -42,7 +44,6 @@ class DashboardService
             ->withCount('users')
             ->get();
 
-        // Seguimiento de todos los practicantes
         $practicantes = User::role('practicante')
             ->select([
                 'id',
@@ -51,26 +52,9 @@ class DashboardService
                 'email',
                 'fecha_inicio',
                 'fecha_fin',
-                'horas_requeridas',
                 'estado',
             ])
             ->get();
-
-        // Obtener las horas acumuladas de todos los practicantes
-        $horasPorUsuario = Asistencia::query()
-            ->select('usuario_id')
-            ->selectRaw('COALESCE(SUM(TIME_TO_SEC(tiempo_trabajado)), 0) as segundos')
-            ->whereIn('tipo', ['asistio', 'tardanza'])
-            ->whereNotNull('tiempo_trabajado')
-            ->groupBy('usuario_id')
-            ->pluck('segundos', 'usuario_id');
-
-        $seguimientoPracticantes = $practicantes->map(
-            fn ($practicante) => $this->calcularSeguimiento(
-                $practicante,
-                (int) ($horasPorUsuario[$practicante->id] ?? 0)
-            )
-        );
 
         return [
             'pracActivos' => $pracActivos,
@@ -79,11 +63,11 @@ class DashboardService
             'attendaceToday' => $attendaceToday,
             'attendanceWeek' => $attendanceWeek,
             'areas' => $areas,
-            'seguimientoPracticantes' => $seguimientoPracticantes,
+            'seguimientoPracticantes' => $this->practicaService->resumenMasivo($practicantes),
         ];
     }
 
-    public function getDashboardPracticante()
+    public function getDashboardPracticante(): array
     {
         $usuario = User::findOrFail(auth()->id());
 
@@ -116,93 +100,13 @@ class DashboardService
             ->groupBy('fecha', 'tipo')
             ->get();
 
-        // Seguimiento del practicante autenticado
-        $segundos = (int) Asistencia::where('usuario_id', $usuario->id)
-            ->whereIn('tipo', ['asistio', 'tardanza'])
-            ->whereNotNull('tiempo_trabajado')
-            ->sum(DB::raw('TIME_TO_SEC(tiempo_trabajado)'));
-
-        $seguimiento = $this->calcularSeguimiento($usuario, $segundos);
-
         return [
             'assitenciaMes' => $assitenciaMes,
             'tardanzasMes' => $tardanzasMes,
             'faltasMes' => $faltasMes,
             'asistenciToday' => $asistenciToday,
             'asistenciaSemana' => $asistenciaSemana,
-            'seguimiento' => $seguimiento,
+            'seguimiento' => $this->practicaService->resumen($usuario),
         ];
-    }
-
-    /**
-     * Calcula el avance de horas de un practicante.
-     */
-    private function calcularSeguimiento(User $usuario, int $segundos): array
-    {
-        $hoy = Carbon::today('America/Lima');
-
-        $horasRequeridas = (int) ($usuario->horas_requeridas ?: 360);
-
-        $segundosRequeridos = $horasRequeridas * 3600;
-
-        $segundosPendientes = max(
-            0,
-            $segundosRequeridos - $segundos
-        );
-
-        $porcentaje = $segundosRequeridos > 0
-            ? min(100, round(($segundos / $segundosRequeridos) * 100, 2))
-            : 0;
-
-        if ($segundos >= $segundosRequeridos) {
-            $estado = 'completado';
-        } elseif (
-            $usuario->fecha_fin &&
-            $hoy->gt(Carbon::parse($usuario->fecha_fin))
-        ) {
-            $estado = 'vencido';
-        } else {
-            $estado = 'en_curso';
-        }
-
-        return [
-            'id' => $usuario->id,
-            'nombre' => $usuario->nombre,
-            'apellidos' => $usuario->apellidos,
-            'email' => $usuario->email,
-
-            'fecha_inicio' => $usuario->fecha_inicio
-                ? Carbon::parse($usuario->fecha_inicio)->format('d/m/Y')
-                : null,
-
-            'fecha_fin' => $usuario->fecha_fin
-                ? Carbon::parse($usuario->fecha_fin)->format('d/m/Y')
-                : null,
-
-            'horas_requeridas' => $horasRequeridas,
-
-            'horas_acumuladas' => $this->formatearTiempo($segundos),
-
-            'horas_pendientes' => $this->formatearTiempo(
-                $segundosPendientes
-            ),
-
-            'segundos_acumulados' => $segundos,
-
-            'porcentaje' => $porcentaje,
-
-            'estado_seguimiento' => $estado,
-        ];
-    }
-
-    /**
-     * Convierte segundos a formato HH:MM.
-     */
-    private function formatearTiempo(int $segundos): string
-    {
-        $horas = intdiv($segundos, 3600);
-        $minutos = intdiv($segundos % 3600, 60);
-
-        return sprintf('%02d:%02d', $horas, $minutos);
     }
 }

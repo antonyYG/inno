@@ -25,3 +25,12 @@ Schedule::command('asistencia:validar-ingresos')
     ->dailyAt('09:00')
     ->timezone('America/Lima')
     ->withoutOverlapping();
+
+// Vencimiento de evidencias a las 15:00 (America/Lima), de lunes a viernes:
+// las asistencias PENDIENTE o TARDANZA sin evidencia aprobada cambian a FALTA.
+// El comando es idempotente y usa withoutOverlapping para evitar ejecuciones duplicadas.
+Schedule::command('asistencia:procesar-evidencias')
+    ->weekdays()
+    ->at('15:00')
+    ->timezone('America/Lima')
+    ->withoutOverlapping();

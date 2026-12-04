@@ -211,13 +211,13 @@
 
                                     <span
                                         class="text-xs font-medium rounded-full px-2.5 py-0.5"
-                                        :class="tieneEvidencia() ? 'text-green-700 bg-green-50' : 'text-gray-600 bg-gray-100'"
-                                        x-text="tieneEvidencia() ? 'Presentada' : 'Pendiente'">
+                                        :class="estadoEvidenciaClase()"
+                                        x-text="estadoEvidenciaEtiqueta()">
                                     </span>
                                 </div>
 
                                 <p class="text-sm text-gray-500 mb-4">
-                                    Archivo que presentaste para validar tu asistencia.
+                                    Archivo que presentaste para validar tu asistencia. Puedes corregirlo hasta las 3:00 p. m. del mismo día.
                                 </p>
 
                                 <!-- Evidencia presentada -->
@@ -281,6 +281,9 @@
                                                     class="mt-1 whitespace-pre-line"
                                                     x-show="evidenciaPresentada().observacion"
                                                     x-text="'Observación: ' + evidenciaPresentada().observacion"></p>
+                                                <p class="mt-1" x-show="!plazoVencido()">
+                                                    Puedes volver a presentarla antes de las 3:00 p. m.
+                                                </p>
                                             </div>
                                         </div>
 
@@ -297,20 +300,31 @@
                                     </div>
                                 </template>
 
+                                <!-- Plazo de evidencia vencido -->
+                                <template x-if="plazoVencido() && !tieneEvidenciaAprobada()">
+                                    <div class="mt-3 flex items-start gap-3 rounded-xl bg-red-50 border border-red-200 px-4 py-3">
+                                        <i class="fa-solid fa-clock text-red-600 mt-0.5"></i>
+                                        <div class="text-sm text-red-800">
+                                            <p class="font-medium">El plazo para presentar evidencia venció.</p>
+                                            <p class="mt-0.5">La evidencia debía quedar aprobada antes de las 3:00 p. m. del mismo día.</p>
+                                        </div>
+                                    </div>
+                                </template>
+
                             </section>
                         </template>
 
-                        <!-- Aún no es hora de presentar evidencia -->
-                        <template x-if="selectedAttendance.tipo !== 'falto' && !tieneEvidencia() && !horarioHabilitado()">
+                        <!-- Solo se permite una evidencia vigente; tras un rechazo se puede reenviar -->
+                        <template x-if="selectedAttendance.tipo !== 'falto' && !tieneEvidencia() && !plazoVencido()">
                             <section class="pt-8 border-t border-gray-100">
                                 <div class="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
                                     <i class="fa-regular fa-clock text-amber-600 mt-0.5"></i>
                                     <div>
                                         <p class="text-sm font-medium text-amber-900">
-                                            Evidencia no disponible todavía
+                                            Plazo máximo: 3:00 p. m.
                                         </p>
                                         <p class="text-sm text-amber-800 mt-0.5">
-                                            Podrás presentarla desde la 1:00 p. m., al finalizar tu jornada.
+                                            La evidencia debe quedar aprobada antes de esa hora. De lo contrario, la asistencia se registrará como falta.
                                         </p>
                                     </div>
                                 </div>
@@ -327,7 +341,7 @@
                                 </h4>
 
                                 <p class="text-sm text-gray-500 mb-4">
-                                    Adjunta un único archivo que demuestre las actividades realizadas. Una vez enviado no podrás subir otro.
+                                    Adjunta un archivo que demuestre las actividades realizadas. Si es rechazado, podrás reenviarlo antes de las 3:00 p. m.
                                 </p>
 
                                 <form
@@ -404,50 +418,8 @@
 
                         </template>
 
-                        <!-- Falta definitiva: la evidencia fue rechazada, no admite justificación -->
-                        <template x-if="selectedAttendance.tipo === 'falto' && evidenciaRechazada()">
-
-                            <section class="pt-8 border-t border-gray-100">
-
-                                <h4 class="text-sm font-semibold text-gray-900 mb-1">
-                                    Asistencia rechazada
-                                </h4>
-
-                                <div class="rounded-2xl border border-red-200 bg-red-50 overflow-hidden">
-
-                                    <div class="flex items-start gap-3 px-4 py-3">
-                                        <i class="fa-solid fa-circle-xmark text-red-600 mt-0.5"></i>
-                                        <div class="text-sm text-red-800">
-                                            <p>Tu asistencia fue rechazada y se considera como falta.</p>
-                                            <p
-                                                class="mt-1 whitespace-pre-line"
-                                                x-show="evidenciaRechazada().observacion"
-                                                x-text="'Observación del administrador: ' + evidenciaRechazada().observacion"></p>
-                                        </div>
-                                    </div>
-
-                                    <a
-                                        :href="evidenciaRechazada().url"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="flex items-center justify-between gap-3 px-4 py-3 border-t border-red-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-400 transition">
-
-                                        <span class="flex items-center gap-2">
-                                            <i class="fa-regular fa-file-lines"></i>
-                                            Ver evidencia rechazada
-                                        </span>
-
-                                        <i class="fa-solid fa-arrow-up-right-from-square text-xs text-gray-400"></i>
-                                    </a>
-
-                                </div>
-
-                            </section>
-
-                        </template>
-
                         <!-- Justificación de falta o tardanza -->
-                        <template x-if="['falto', 'tardanza'].includes(selectedAttendance.tipo) && !evidenciaRechazada()">
+                        <template x-if="['falto', 'tardanza'].includes(selectedAttendance.tipo)">
 
                             <section class="pt-8 border-t border-gray-100">
 
@@ -846,7 +818,10 @@
                                     hora_fin: props.hora_fin,
                                     tiempo_trabajado: props.tiempo_trabajado,
                                     evidencias: props.evidencias || [],
-                                    justificacion: props.justificacion || null
+                                    justificacion: props.justificacion || null,
+                                    evidencia_aprobada: !!props.evidencia_aprobada,
+                                    plazo_evidencia_vencido: !!props.plazo_evidencia_vencido,
+                                    fecha_limite_evidencia: props.fecha_limite_evidencia || null
                                 };
 
                                 this.drawerOpen = true;
@@ -889,27 +864,65 @@
                         // return this.ahora() >= fecha + ' ' + this.horaSalida;
                     },
 
-                    // Solo se permite una evidencia por jornada
+                    // Solo se permite una evidencia por jornada (pendiente o aprobada)
                     tieneEvidencia() {
                         return (this.selectedAttendance?.evidencias?.length || 0) > 0;
                     },
 
-                    // Evidencia rechazada por el admin: la falta es definitiva
-                    evidenciaRechazada() {
-                        return this.selectedAttendance?.evidencias?.find(
-                            (evidencia) => evidencia.estado === 'rechazada'
-                        ) || null;
+                    tieneEvidenciaVigente() {
+                        return (this.selectedAttendance?.evidencias || []).some(
+                            (evidencia) => ['pendiente', 'aprobada'].includes(evidencia.estado)
+                        );
+                    },
+
+                    tieneEvidenciaAprobada() {
+                        return (this.selectedAttendance?.evidencias || []).some(
+                            (evidencia) => evidencia.estado === 'aprobada'
+                        );
                     },
 
                     evidenciaPresentada() {
                         return this.selectedAttendance?.evidencias?.[0] || null;
                     },
 
+                    estadoEvidenciaEtiqueta() {
+                        if (!this.tieneEvidencia()) return 'Pendiente';
+
+                        return {
+                            aprobada: 'Aprobada',
+                            pendiente: 'En revisión',
+                            rechazada: 'Rechazada'
+                        }[this.evidenciaPresentada().estado] || 'Presentada';
+                    },
+
+                    estadoEvidenciaClase() {
+                        if (!this.tieneEvidencia()) return 'text-gray-600 bg-gray-100';
+
+                        return {
+                            aprobada: 'text-green-700 bg-green-50',
+                            pendiente: 'text-amber-700 bg-amber-50',
+                            rechazada: 'text-red-700 bg-red-50'
+                        }[this.evidenciaPresentada().estado] || 'text-gray-600 bg-gray-100';
+                    },
+
+                    // El plazo vence a las 15:00 del día de la asistencia.
+                    plazoVencido() {
+                        this.tick; // dependencia reactiva para reevaluar cada 30 s
+
+                        if (!this.selectedAttendance) return false;
+
+                        if (this.selectedAttendance.fecha_limite_evidencia) {
+                            return this.ahora() >= this.selectedAttendance.fecha_limite_evidencia;
+                        }
+
+                        return !!this.selectedAttendance.plazo_evidencia_vencido;
+                    },
+
                     puedeSubirEvidencia() {
                         return !!this.selectedAttendance &&
-                            this.selectedAttendance.tipo !== 'falto' &&
-                            this.selectedAttendance.tipo !== 'justificado' &&
-                            !this.tieneEvidencia() &&
+                            !['falto', 'justificado'].includes(this.selectedAttendance.tipo) &&
+                            !this.tieneEvidenciaVigente() &&
+                            !this.plazoVencido() &&
                             this.horarioHabilitado();
                     },
 

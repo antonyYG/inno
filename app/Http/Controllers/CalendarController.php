@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enum\EstadoAsistenciaEnum;
 use App\Models\Asistencia;
+use App\Notifications\EvidenciaAsistenciaNotification;
 use App\Services\AuditoriaJustificacionService;
 use App\Services\AuditoriaService;
 use App\Services\CalendarService;
+use App\Services\EvidenciaAsistenciaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -16,7 +18,8 @@ class CalendarController extends Controller
     public function __construct(
         protected CalendarService $calendarService,
         protected AuditoriaService $auditoriaService,
-        protected AuditoriaJustificacionService $auditoriaJustificacionService
+        protected AuditoriaJustificacionService $auditoriaJustificacionService,
+        protected EvidenciaAsistenciaService $evidenciaService
     ) {}
 
     public function index()
@@ -35,6 +38,9 @@ class CalendarController extends Controller
 
     /**
      * Validar evidencia del practicante.
+     *
+     * La aprobación conserva literalmente el estado original de la asistencia
+     * (PENDIENTE o TARDANZA). Solo se permite antes de las 15:00 del día.
      */
     public function validarAsistencia(Asistencia $asistencia, Request $request)
     {
@@ -43,49 +49,65 @@ class CalendarController extends Controller
         ]);
 
         try {
-            DB::beginTransaction();
+            return DB::transaction(function () use ($asistencia, $data) {
+                $bloqueada = Asistencia::query()
+                    ->whereKey($asistencia->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $tipoAnterior = $this->obtenerEstado($asistencia->tipo);
+                $tipoAnterior = $this->obtenerEstado($bloqueada->tipo);
 
-            // Aprobar la evidencia valida la jornada, pero una tardanza
-            // debe conservarse: no se convierte en asistio.
-            $esTardanza = $asistencia->tipo === EstadoAsistenciaEnum::TARDANZA;
-            $tipoNuevo = $esTardanza ? EstadoAsistenciaEnum::TARDANZA : EstadoAsistenciaEnum::ASISTIO;
+                // Solo las asistencias que admiten evidencia están sujetas al
+                // plazo de las 15:00. Una falta confirmada no depende de él.
+                $admiteEvidencia = in_array($bloqueada->tipo, [
+                    EstadoAsistenciaEnum::PENDIENTE,
+                    EstadoAsistenciaEnum::TARDANZA,
+                    EstadoAsistenciaEnum::ASISTIO,
+                ], true);
 
-            // Actualizar asistencia
-            $asistencia->tipo = $tipoNuevo;
-            $asistencia->save();
+                if ($admiteEvidencia && $this->evidenciaService->plazoVencido($bloqueada)) {
+                    return response()->json([
+                        'message' => 'El plazo para aprobar la evidencia venció a las 15:00. La evidencia ya no puede validarse.',
+                    ], 422);
+                }
 
-            // Actualizar evidencia sin generar otra auditoría
-            $this->actualizarJustificaciones(
-                $asistencia,
-                'evidencia',
-                'aprobada',
-                $data['observacion'] ?? null
-            );
+                $aprobadas = 0;
 
-            // Registrar una sola auditoría
-            $this->auditoriaService->registrar(
-                $asistencia,
-                'evidencia_validada',
-                $esTardanza
-                    ? 'El administrador validó la evidencia. La tardanza se mantiene registrada.'
-                    : 'El administrador validó la asistencia del practicante.',
-                ['tipo' => $tipoAnterior],
-                ['tipo' => $tipoNuevo->value]
-            );
+                if ($admiteEvidencia) {
+                    // La aprobación no modifica el estado de la asistencia.
+                    $aprobadas = $this->actualizarJustificaciones(
+                        $bloqueada,
+                        'evidencia',
+                        'aprobada',
+                        $data['observacion'] ?? null
+                    );
+                }
 
-            DB::commit();
+                $this->auditoriaService->registrar(
+                    $bloqueada,
+                    'evidencia_validada',
+                    $admiteEvidencia
+                        ? 'El administrador validó la evidencia. El estado de la asistencia se mantiene.'
+                        : 'El administrador confirmó la falta. El estado de la asistencia se mantiene.',
+                    [
+                        'estado' => $tipoAnterior,
+                        'tipo' => $tipoAnterior,
+                    ],
+                    array_filter([
+                        'estado' => $tipoAnterior,
+                        'tipo' => $tipoAnterior,
+                        'estado_evidencia' => $aprobadas > 0 ? 'aprobada' : null,
+                    ], fn (mixed $valor): bool => $valor !== null)
+                );
 
-            return response()->json([
-                'message' => $esTardanza
-                    ? 'La evidencia ha sido validada. La tardanza se mantiene registrada.'
-                    : 'La asistencia ha sido validada correctamente.',
-            ]);
+                return response()->json([
+                    'message' => $admiteEvidencia
+                        ? 'La evidencia ha sido validada. El estado de la asistencia se mantiene.'
+                        : 'La falta ha sido confirmada.',
+                ]);
+            });
 
         } catch (Throwable $e) {
-            DB::rollBack();
-
             report($e);
 
             return response()->json([
@@ -96,6 +118,10 @@ class CalendarController extends Controller
 
     /**
      * Rechazar evidencia del practicante.
+     *
+     * El rechazo no cambia la asistencia a falta: solo invalida la evidencia y
+     * notifica al practicante para que pueda volver a presentarla antes de las
+     * 15:00. Si no lo hace, el comando automático registrará la falta.
      */
     public function rechazarAsistencia(Asistencia $asistencia, Request $request)
     {
@@ -104,40 +130,56 @@ class CalendarController extends Controller
         ]);
 
         try {
-            DB::beginTransaction();
+            return DB::transaction(function () use ($asistencia, $data) {
+                $bloqueada = Asistencia::query()
+                    ->whereKey($asistencia->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $tipoAnterior = $this->obtenerEstado($asistencia->tipo);
+                $tipoAnterior = $this->obtenerEstado($bloqueada->tipo);
 
-            // Actualizar asistencia
-            $asistencia->tipo = EstadoAsistenciaEnum::FALTO;
-            $asistencia->save();
+                $rechazadas = $this->actualizarJustificaciones(
+                    $bloqueada,
+                    'evidencia',
+                    'rechazada',
+                    $data['observacion'] ?? null
+                );
 
-            // Actualizar evidencia sin generar otra auditoría
-            $this->actualizarJustificaciones(
-                $asistencia,
-                'evidencia',
-                'rechazada',
-                $data['observacion'] ?? null
-            );
+                $this->auditoriaService->registrar(
+                    $bloqueada,
+                    'evidencia_rechazada',
+                    'El administrador rechazó la evidencia. La asistencia conserva su estado original.',
+                    [
+                        'estado' => $tipoAnterior,
+                        'tipo' => $tipoAnterior,
+                    ],
+                    [
+                        'estado' => $tipoAnterior,
+                        'tipo' => $tipoAnterior,
+                        'estado_evidencia' => 'rechazada',
+                    ]
+                );
 
-            // Registrar una sola auditoría
-            $this->auditoriaService->registrar(
-                $asistencia,
-                'evidencia_rechazada',
-                'El administrador rechazó la evidencia y registró una falta.',
-                ['tipo' => $tipoAnterior],
-                ['tipo' => EstadoAsistenciaEnum::FALTO->value]
-            );
+                if ($rechazadas > 0) {
+                    $bloqueada->loadMissing('usuario');
 
-            DB::commit();
+                    if ($bloqueada->usuario !== null) {
+                        $bloqueada->usuario->notify(
+                            new EvidenciaAsistenciaNotification(
+                                $bloqueada,
+                                EvidenciaAsistenciaNotification::MOTIVO_RECHAZO,
+                                $data['observacion'] ?? null
+                            )
+                        );
+                    }
+                }
 
-            return response()->json([
-                'message' => 'La evidencia ha sido rechazada. La asistencia quedó como falta.',
-            ]);
+                return response()->json([
+                    'message' => 'La evidencia ha sido rechazada. El practicante puede volver a presentarla antes de las 15:00.',
+                ]);
+            });
 
         } catch (Throwable $e) {
-            DB::rollBack();
-
             report($e);
 
             return response()->json([
@@ -219,7 +261,7 @@ class CalendarController extends Controller
         string $tipo,
         string $nuevoEstado,
         ?string $observacion
-    ): void {
+    ): int {
         $justificaciones = $asistencia->justificaciones()
             ->where('tipo', $tipo)
             ->where('estado', 'pendiente')
@@ -230,6 +272,8 @@ class CalendarController extends Controller
             $justificacion->observacion = $observacion;
             $justificacion->save();
         }
+
+        return $justificaciones->count();
     }
 
     /**

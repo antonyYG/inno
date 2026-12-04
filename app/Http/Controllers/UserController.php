@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\DniLookupException;
+use App\Http\Requests\AmpliarPeriodoRequest;
 use App\Http\Requests\EditUser;
 use App\Http\Requests\UserStoreRequest;
 use App\Models\Area;
-use App\Models\Asistencia;
 use App\Models\User;
 use App\Services\DniLookupService;
+use App\Services\PracticaService;
 use App\Services\UserService;
 use Carbon\Carbon;
 use Exception;
@@ -25,7 +26,8 @@ use Yajra\DataTables\Facades\DataTables;
 class UserController extends Controller implements HasMiddleware
 {
     public function __construct(
-        protected UserService $userService
+        protected UserService $userService,
+        protected PracticaService $practicaService
     ) {}
 
     public static function middleware()
@@ -54,14 +56,6 @@ class UserController extends Controller implements HasMiddleware
                 'email',
                 'estado',
                 'apellidos',
-                'horas_requeridas',
-            ])
-            ->addSelect([
-                'segundos_acumulados' => Asistencia::query()
-                    ->selectRaw('COALESCE(SUM(TIME_TO_SEC(tiempo_trabajado)), 0)')
-                    ->whereColumn('asistencias.usuario_id', 'usuarios.id')
-                    ->whereIn('tipo', ['asistio', 'tardanza'])
-                    ->whereNotNull('tiempo_trabajado'),
             ]);
 
         return DataTables::eloquent($query)
@@ -74,7 +68,10 @@ class UserController extends Controller implements HasMiddleware
             }, true)
             ->addColumn(
                 'acciones',
-                fn ($user) => view('admin.users.actions', compact('user'))->render()
+                fn (User $user) => view('admin.users.actions', [
+                    'user' => $user,
+                    'horasCompletadas' => $this->practicaService->horasCompletadas($user),
+                ])->render()
             )
             ->rawColumns(['acciones'])
             ->toJson();
@@ -86,8 +83,9 @@ class UserController extends Controller implements HasMiddleware
     public function create()
     {
         $areas = Area::select('id', 'nombre')->get();
+        $horasRequeridas = PracticaService::HORAS_REQUERIDAS;
 
-        return view('admin.users.create', compact('areas'));
+        return view('admin.users.create', compact('areas', 'horasRequeridas'));
     }
 
     /**
@@ -134,8 +132,9 @@ class UserController extends Controller implements HasMiddleware
     public function edit(User $user)
     {
         $areas = Area::select(['id', 'nombre'])->get();
+        $horasRequeridas = PracticaService::HORAS_REQUERIDAS;
 
-        return view('admin.users.edit', compact('user', 'areas'));
+        return view('admin.users.edit', compact('user', 'areas', 'horasRequeridas'));
     }
 
     /**
@@ -178,6 +177,26 @@ class UserController extends Controller implements HasMiddleware
 
             return redirect()->route('admin.users.index');
         }
+    }
+
+    /**
+     * Amplía el periodo de prácticas y registra la decisión administrativa.
+     */
+    public function ampliarPeriodo(AmpliarPeriodoRequest $request, User $user)
+    {
+        $data = $request->validated();
+
+        $actualizado = $this->practicaService->ampliarFechaFin(
+            $user,
+            Carbon::parse($data['fecha_fin']),
+            $data['motivo']
+        );
+
+        return redirect()->route('admin.dashboard')->with('swal', [
+            'title' => 'Periodo ampliado',
+            'message' => 'La nueva fecha de fin es '.$actualizado->fecha_fin->format('d/m/Y').'.',
+            'icon' => 'success',
+        ]);
     }
 
     /**
@@ -237,31 +256,20 @@ class UserController extends Controller implements HasMiddleware
             abort(403);
         }
 
-        // Obtener únicamente asistencias válidas
-        $asistencias = Asistencia::query()
-            ->where('usuario_id', $user->id)
-            ->whereIn('tipo', ['asistio', 'tardanza'])
-            ->whereNotNull('tiempo_trabajado')
-            ->get(['fecha', 'tiempo_trabajado']);
+        // Una sola fuente de verdad para las asistencias contabilizables.
+        $asistenciasValidas = $this->practicaService->asistenciasValidas(
+            $this->practicaService->asistencias($user)
+        );
 
-        // Sumar los segundos directamente desde MySQL
-        $segundos = (int) Asistencia::query()
-            ->where('usuario_id', $user->id)
-            ->whereIn('tipo', ['asistio', 'tardanza'])
-            ->whereNotNull('tiempo_trabajado')
-            ->sum(DB::raw('TIME_TO_SEC(tiempo_trabajado)'));
+        $segundos = $this->practicaService->segundosAcumulados($asistenciasValidas);
 
-        // Convertir segundos a horas y minutos
         $horas = intdiv($segundos, 3600);
         $minutos = intdiv($segundos % 3600, 60);
 
         $tiempo = $horas.' horas'.
             ($minutos > 0 ? " y {$minutos} minutos" : '');
 
-        // Validar que haya completado las horas requeridas
-        $horasRequeridas = (int) ($user->horas_requeridas ?: 360);
-
-        if ($segundos < ($horasRequeridas * 3600)) {
+        if (! $this->practicaService->horasCompletadas($user, $segundos)) {
             return redirect()
                 ->route(auth()->user()->hasRole('admin') ? 'admin.users.index' : 'admin.dashboard')
                 ->with('swal', [
@@ -274,7 +282,7 @@ class UserController extends Controller implements HasMiddleware
         $user->load('area');
 
         // Fechas de respaldo: primera y última asistencia válida.
-        $fechas = $asistencias->map(
+        $fechas = $asistenciasValidas->map(
             fn ($a) => Carbon::parse($a->fecha)
         );
 

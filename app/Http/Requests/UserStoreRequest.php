@@ -51,7 +51,6 @@ class UserStoreRequest extends FormRequest
             ],
             'fecha_inicio' => 'nullable|date',
             'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
-            'horas_requeridas' => 'nullable|integer|min:1',
         ];
     }
 
@@ -70,7 +69,6 @@ class UserStoreRequest extends FormRequest
             'area_id.required_if' => 'El área es obligatoria para practicantes.',
             'area_id.exists' => 'El área seleccionada no es válida.',
             'fecha_fin.after_or_equal' => 'La fecha de finalización no puede ser anterior a la fecha de inicio.',
-            'horas_requeridas.min' => 'Las horas requeridas deben ser un número entero positivo.',
             'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
         ];
     }

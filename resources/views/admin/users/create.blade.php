@@ -204,12 +204,12 @@
                         </div>
 
                         <div>
-                            <label for="horas_requeridas" class="mb-1 block text-sm font-medium text-slate-700">
+                            <p class="mb-1 block text-sm font-medium text-slate-700">
                                 Horas requeridas
-                            </label>
-                            <x-input id="horas_requeridas" type="number" name="horas_requeridas"
-                                value="{{ old('horas_requeridas', 360) }}" min="1" step="1" placeholder="360" />
-                            <x-input-error for="horas_requeridas" />
+                            </p>
+                            <p class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
+                                {{ $horasRequeridas }} horas (meta global del sistema)
+                            </p>
                         </div>
                     </div>
                 </fieldset>

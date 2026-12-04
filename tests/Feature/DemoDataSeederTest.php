@@ -1,11 +1,13 @@
 <?php
 
+use App\Enum\EstadoPeriodoPracticaEnum;
 use App\Models\Area;
 use App\Models\Asistencia;
 use App\Models\Justificacion;
 use App\Models\User;
 use App\Services\CalendarService;
 use App\Services\DashboardService;
+use App\Services\PracticaService;
 use Database\Seeders\DemoAreaSeeder;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +101,7 @@ test('crea las cuentas demo y sus roles sin duplicarlos al repetirse', function 
         expect(Hash::check('12345678', $usuario->password))->toBeTrue()
             ->and($usuario->hasRole('practicante'))->toBeTrue()
             ->and($usuario->estado)->toBeTrue()
-            ->and($usuario->horas_requeridas)->toBe(360);
+            ->and(array_key_exists('horas_requeridas', $usuario->getAttributes()))->toBeFalse();
     }
 
     $this->seed(DemoDataSeeder::class);
@@ -203,7 +205,7 @@ test('Carlos acumula exactamente 360 horas con la logica real del sistema', func
 
     expect($segundos)->toBe(1296000)
         ->and(intdiv($segundos, 3600))->toBe(360)
-        ->and($segundos)->toBe($carlos->horas_requeridas * 3600)
+        ->and($segundos)->toBe(PracticaService::HORAS_REQUERIDAS * 3600)
         ->and(Asistencia::where('usuario_id', $carlos->id)
             ->whereIn('tipo', ['asistio', 'tardanza'])
             ->where('tiempo_trabajado', '05:00:00')->count())->toBe(72);
@@ -214,7 +216,7 @@ test('Carlos acumula exactamente 360 horas con la logica real del sistema', func
 
     expect($dashboard['seguimiento']['horas_acumuladas'])->toBe('360:00')
         ->and($dashboard['seguimiento']['porcentaje'])->toBeFloat(100.0)
-        ->and($dashboard['seguimiento']['estado_seguimiento'])->toBe('completado')
+        ->and($dashboard['seguimiento']['estado_periodo'])->toBe(EstadoPeriodoPracticaEnum::HORAS_COMPLETADAS->value)
         ->and(app(CalendarService::class)->getAttendances()->count())->toBe(72);
 });
 
@@ -226,7 +228,7 @@ test('Juan acumula 245 horas y no puede generar certificado', function () {
 
     expect($segundos)->toBe(882000)
         ->and(intdiv($segundos, 3600))->toBe(245)
-        ->and($segundos)->toBeLessThan($juan->horas_requeridas * 3600);
+        ->and($segundos)->toBeLessThan(PracticaService::HORAS_REQUERIDAS * 3600);
 
     $this->actingAs($juan)
         ->get(route('admin.certificate.mine'))

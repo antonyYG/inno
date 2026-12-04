@@ -15,6 +15,10 @@ class CalendarService
         'justificado' => ['bg' => '#f3e8ff', 'border' => '#9333ea', 'text' => '#581c87'],
     ];
 
+    public function __construct(
+        protected EvidenciaAsistenciaService $evidenciaService
+    ) {}
+
     public function getAttendances()
     {
         $query = Asistencia::with(['usuario', 'justificaciones']);
@@ -44,13 +48,22 @@ class CalendarService
 
             $evidencias = $attendance->justificaciones
                 ->where('tipo', 'evidencia')
+                ->sortByDesc('id')
                 ->map($mapear)
                 ->values();
 
             $justificaciones = $attendance->justificaciones
                 ->where('tipo', 'justificacion')
+                ->sortByDesc('id')
                 ->map($mapear)
                 ->values();
+
+            $plazoVencido = $this->evidenciaService->plazoVencido($attendance);
+            $tieneEvidenciaVigente = $evidencias->contains(
+                fn (array $evidencia): bool => in_array($evidencia['estado'], ['pendiente', 'aprobada'], true)
+            );
+            $tieneEvidenciaAprobada = $evidencias->contains('estado', 'aprobada');
+            $tipoPermiteEvidencia = in_array($tipo, ['pendiente', 'tardanza', 'asistio'], true);
 
             // Estado de revisión para el panel del administrador:
             // pendiente | aprobado | rechazado | null (ya resuelto sin revisión pendiente)
@@ -105,6 +118,16 @@ class CalendarService
 
                     // Atajo para la vista del practicante: la justificación más reciente
                     'justificacion' => $justificaciones->first(),
+
+                    // Regla de evidencias: plazo y reenvío tras un rechazo.
+                    'evidencia_aprobada' => $tieneEvidenciaAprobada,
+                    'plazo_evidencia_vencido' => $plazoVencido,
+                    'fecha_limite_evidencia' => $this->evidenciaService
+                        ->fechaLimite($attendance)
+                        ->format('Y-m-d H:i:s'),
+                    'puede_presentar_evidencia' => $tipoPermiteEvidencia
+                        && ! $plazoVencido
+                        && ! $tieneEvidenciaVigente,
                 ],
             ];
         });
